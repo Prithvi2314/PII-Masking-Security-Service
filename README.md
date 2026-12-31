@@ -51,7 +51,7 @@ PII-Masking-Security-Service/
 │   ├── test_interceptor.py
 │   └── test_reviewer.py
 │
-└── data/ 
+└──data/  (created automatically at runtime; not committed)
 ```
 
 ## Installation
