@@ -18,16 +18,20 @@ def test_llm_and_embedding_interceptors_mask_pii(tmp_path):
     Client: Jane Smith
     Email: jane@gmail.com
     Phone: 9876543210
+    SSN: 987-65-4321
     Account: AC-99120
+    Address: 123 Main Street
     Investment amount: $25,000
+
+    Jane Smith is a customer.
     """
 
-    # Test LLM completion wrapper
+    # Prepare completion request
     llm_request = interceptor.prepare_completion_request(
         "pytest-interceptor-llm-001", original_text
     )
 
-    # Test embedding wrapper
+    # Prepare embedding request
     embedding_request = interceptor.prepare_embedding_request(
         "pytest-interceptor-embedding-001", original_text
     )
@@ -38,12 +42,14 @@ def test_llm_and_embedding_interceptors_mask_pii(tmp_path):
         "embedding_request": embedding_request
     }).encode("utf-8")
 
-    # Check for raw PII
+    # Check that original PII is absent
     sensitive_values = [
         "Jane Smith",
         "jane@gmail.com",
         "9876543210",
+        "987-65-4321",
         "AC-99120",
+        "123 Main Street",
         "$25,000"
     ]
 
@@ -52,6 +58,21 @@ def test_llm_and_embedding_interceptors_mask_pii(tmp_path):
             f"PII LEAK DETECTED: {value}"
         )
 
-    # Confirm masked content is present
-    assert b"[PERSON_1]" in outbound_data
-    assert b"[EMAIL_1]" in outbound_data
+    # Confirm masked tokens are present
+    expected_tokens = [
+        b"[PERSON_1]",
+        b"[EMAIL_1]",
+        b"[PHONE_1]",
+        b"[SSN_1]",
+        b"[ACCOUNT_1]",
+        b"[ADDRESS_1]",
+        b"[DOLLAR_1]"
+    ]
+
+    for token in expected_tokens:
+        assert token in outbound_data, (
+            f"Expected masked token missing: {token.decode()}"
+        )
+
+    # Confirm repeated names use the same token
+    assert outbound_data.count(b"[PERSON_1]") >= 4

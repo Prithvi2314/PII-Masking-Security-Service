@@ -3,6 +3,7 @@ import streamlit as st
 import uuid
 
 from masker import PIIMasker
+from interceptor import LLMInterceptor
 
 # Page configuration
 st.set_page_config(
@@ -11,9 +12,12 @@ st.set_page_config(
     layout="wide"
 )
 
-# Initialize masker
+# Initialize components
 if "masker" not in st.session_state:
     st.session_state.masker = PIIMasker()
+
+if "interceptor" not in st.session_state:
+    st.session_state.interceptor = LLMInterceptor()
 
 st.title("🔒 PII Masking & Security Service")
 
@@ -61,6 +65,10 @@ if st.button("🔍 Detect & Mask PII", type="primary"):
         st.session_state.original_text = document_text
         st.session_state.restored_text = None
 
+        # Clear previous payloads
+        st.session_state.pop("completion_payload", None)
+        st.session_state.pop("embedding_payload", None)
+
     else:
         st.warning("Please upload or enter document text.")
 
@@ -93,6 +101,56 @@ if "masked_text" in st.session_state:
         )
 
     st.success("PII masking completed successfully!")
+
+    # Development-only payload viewer
+    st.divider()
+    st.subheader("Development-Only Payload Viewer")
+
+    st.warning(
+        "For development and testing only. "
+        "This viewer displays masked outbound payloads, "
+        "not the original document."
+    )
+
+    enable_viewer = st.checkbox(
+        "Enable development-only payload viewer",
+        value=False
+    )
+
+    if enable_viewer:
+
+        if st.button("Prepare Masked Outbound Payloads"):
+
+            document_id = st.session_state.document_id
+            masked_text = st.session_state.masked_text
+
+            # Prepare payloads using already-masked text.
+            # Do not send the original document to the interceptor here.
+            completion_payload = {
+                "model": "test-model",
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": masked_text
+                    }
+                ]
+            }
+
+            embedding_payload = {
+                "model": "test-embedding-model",
+                "input": masked_text
+            }
+
+            st.session_state.completion_payload = completion_payload
+            st.session_state.embedding_payload = embedding_payload
+
+        if "completion_payload" in st.session_state:
+
+            st.markdown("#### Masked Completion Request")
+            st.json(st.session_state.completion_payload)
+
+            st.markdown("#### Masked Embedding Request")
+            st.json(st.session_state.embedding_payload)
 
     # Restore original information
     if st.button("🔓 Restore Original Information"):

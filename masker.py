@@ -6,31 +6,23 @@ from storage import MappingStorage
 class PIIMasker:
 
     def __init__(self):
-        # Use SQLite for persistent mapping storage
         self.storage = MappingStorage()
 
     def detect_pii(self, text):
 
         patterns = {
             "EMAIL": r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b',
-
             "PHONE": r'(?<!\d)(?:\+91[\s-]?)?[6-9]\d{9}(?!\d)',
-
             "SSN": r'\b\d{3}-\d{2}-\d{4}\b',
-
             "ACCOUNT": r'\bAC-\d{4,}\b',
-
             "DOLLAR": r'\$\s?\d[\d,]*(?:\.\d{2})?',
-
             "ADDRESS": r'\b\d{1,5}\s+[A-Za-z ]+\s(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln)\b'
         }
 
         findings = []
 
         for entity_type, pattern in patterns.items():
-
             for match in re.finditer(pattern, text, re.IGNORECASE):
-
                 findings.append({
                     "start": match.start(),
                     "end": match.end(),
@@ -40,18 +32,37 @@ class PIIMasker:
 
         # Detect names after common labels
         name_pattern = (
-            r'\b(?:Client|Customer|Investor|Name|For)\s*:\s*'
-            r'([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})'
+            r'\b(?:Client|Customer|Investor|Name|For)[ \t]*:[ \t]*'
+            r'([A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){1,2})'
         )
 
+        detected_names = []
+
         for match in re.finditer(name_pattern, text):
+            name = match.group(1)
+            detected_names.append(name)
 
             findings.append({
                 "start": match.start(1),
                 "end": match.end(1),
                 "type": "PERSON",
-                "value": match.group(1)
+                "value": name
             })
+
+        # Detect repeated occurrences of names already identified
+        for name in set(detected_names):
+
+            name_pattern = re.compile(
+                r'(?<!\w)' + re.escape(name) + r'(?!\w)'
+            )
+
+            for match in name_pattern.finditer(text):
+                findings.append({
+                    "start": match.start(),
+                    "end": match.end(),
+                    "type": "PERSON",
+                    "value": match.group()
+                })
 
         # Resolve overlapping detections
         findings.sort(
@@ -61,7 +72,6 @@ class PIIMasker:
         resolved = []
 
         for item in findings:
-
             if not resolved or item["start"] >= resolved[-1]["end"]:
                 resolved.append(item)
 
@@ -80,6 +90,7 @@ class PIIMasker:
 
         mapping = {}
         counters = {}
+        name_tokens = {}
 
         masked_text = ""
         last_position = 0
@@ -87,12 +98,21 @@ class PIIMasker:
         for item in findings:
 
             entity_type = item["type"]
+            value = item["value"]
 
-            counters[entity_type] = counters.get(entity_type, 0) + 1
+            # Reuse the same token for repeated names
+            if entity_type == "PERSON" and value in name_tokens:
+                token = name_tokens[value]
 
-            token = f"[{entity_type}_{counters[entity_type]}]"
+            else:
+                counters[entity_type] = counters.get(entity_type, 0) + 1
 
-            mapping[token] = item["value"]
+                token = f"[{entity_type}_{counters[entity_type]}]"
+
+                mapping[token] = value
+
+                if entity_type == "PERSON":
+                    name_tokens[value] = token
 
             masked_text += text[last_position:item["start"]]
             masked_text += token
@@ -101,21 +121,15 @@ class PIIMasker:
 
         masked_text += text[last_position:]
 
-        # Save mapping in SQLite
         self.storage.save_mapping(document_id, mapping)
 
         return masked_text
 
     def unmask_text(self, document_id, masked_text):
 
-        # Retrieve mapping from SQLite
         mapping = self.storage.get_mapping(document_id)
 
         for token, original_value in mapping.items():
-
-            masked_text = masked_text.replace(
-                token,
-                original_value
-            )
+            masked_text = masked_text.replace(token, original_value)
 
         return masked_text
