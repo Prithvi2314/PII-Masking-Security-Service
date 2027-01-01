@@ -126,3 +126,15 @@ For additional details, see [MASKER_LIMITATIONS.md](MASKER_LIMITATIONS.md).
 ## Project Status
 
 Developed as a prototype demonstrating PII detection, masking, encrypted mapping storage, outbound payload protection, and controlled restoration.
+
+
+## Project Demonstration
+
+A video demonstration of the PII Masking & Security Service is available below.
+
+The demonstration covers:
+- PII detection and masking.
+- Encrypted mapping workflow.
+- Masked LLM and embedding payload preparation.
+- Authorized data restoration.
+- Application functionality.
