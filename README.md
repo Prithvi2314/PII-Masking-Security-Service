@@ -130,7 +130,9 @@ Developed as a prototype demonstrating PII detection, masking, encrypted mapping
 
 ## Project Demonstration
 
-A video demonstration of the PII Masking & Security Service is available below.
+Watch the working demonstration of the PII Masking & Security Service.
+
+Video Demo: https://github.com/user-attachments/assets/237396bb-1f90-43cc-9bc0-c7a5d79fd062
 
 The demonstration covers:
 - PII detection and masking.
